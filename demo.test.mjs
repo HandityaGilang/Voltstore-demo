@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {seed,sale,returnItem,settle,useCredit,metrics,attend,day} from './model.js';
+test('penjualan dan nomor unik',()=>{const s=seed(),stock=s.products[0].stock,a=sale(s,[{id:1,qty:2}],{payment:'QRIS'}),b=sale(s,[{id:1,qty:1}]);assert.equal(s.products[0].stock,stock-3);assert.notEqual(a.id,b.id);assert.equal(a.total,64000);});
+test('validasi tidak mengubah data',()=>{const s=seed(),before=JSON.stringify(s);assert.throws(()=>sale(s,[{id:1,qty:999}]));assert.throws(()=>sale(s,[{id:1,qty:1}],{manual:true}));assert.equal(JSON.stringify(s),before);});
+test('harga manual dan status belum lengkap',()=>{const s=seed();assert.equal(sale(s,[{id:1,qty:2,price:25000}],{manual:true,customer:'Budi'}).total,50000);s.products[0].incomplete=true;assert.throws(()=>sale(s,[{id:1,qty:1}]));});
+test('retur tanpa stok jual',()=>{const s=seed(),x=sale(s,[{id:2,qty:2}]),stock=s.products[1].stock,m=metrics(s);returnItem(s,{saleId:x.id,index:0,qty:1,reason:'Rusak'});assert.equal(s.products[1].stock,stock);assert.equal(metrics(s).net,m.net-18000);assert.throws(()=>returnItem(s,{saleId:x.id,index:0,qty:2,reason:'Rusak'}));});
+test('tukar barang dan selisih',()=>{const s=seed(),x=sale(s,[{id:2,qty:1}]),stock=s.products[0].stock,r=returnItem(s,{saleId:x.id,index:0,qty:1,reason:'Rusak',kind:'exchange',replacementId:1});assert.equal(r.difference,14000);assert.ok(r.replacementId);assert.equal(s.products[0].stock,stock-1);});
+test('barang supplier diterima sekali',()=>{const s=seed(),stock=s.products[0].stock;settle(s,'RT-0001','goods');assert.equal(s.products[0].stock,stock+1);assert.throws(()=>settle(s,'RT-0001','goods'));});
+test('potongan bukan omzet',()=>{const s=seed(),m=metrics(s);settle(s,'RT-0001','credit',30000);useCredit(s,'RT-0001',10000);assert.deepEqual(metrics(s),m);assert.throws(()=>useCredit(s,'RT-0001',21000));});
+test('arsip mempengaruhi ringkasan',()=>{const s=seed(),x=sale(s,[{id:2,qty:1}]),m=metrics(s);x.archived=true;assert.equal(metrics(s).net,m.net-x.total);});
+test('urutan kehadiran',()=>{const s=seed();assert.throws(()=>attend(s,'out'));attend(s,'in',{store:'Gebang'});attend(s,'overtime');attend(s,'out');assert.equal(s.attendance['Dina-'+day()].status,'Selesai');assert.throws(()=>attend(s,'in',{store:'Gebang'}));});
+test('izin memerlukan alasan dan data serializable',()=>{const s=seed();assert.throws(()=>attend(s,'leave',{store:'Gebang'}));attend(s,'leave',{store:'Gebang',reason:'Sakit'});assert.deepEqual(JSON.parse(JSON.stringify(s)),s);});
