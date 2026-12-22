@@ -2,6 +2,6 @@
   "name": "voltstore-portfolio-demo",
   "private": true,
   "type": "module",
-  "scripts": {"start": "node serve.mjs", "test": "node --test demo.test.mjs"},
+  "scripts": {"start": "node serve.mjs", "test": "node --test demo.test.mjs help.test.mjs"},
   "engines": {"node": ">=20"}
 }

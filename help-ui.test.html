@@ -1,0 +1,45 @@
+<!doctype html><body><output>WAIT</output><script type="module">
+const result=document.querySelector('output');
+try{
+ for(const width of [1200,375]){
+ const frame=document.createElement('iframe');frame.width=width;frame.height=720;
+ const loaded=new Promise(ok=>frame.onload=ok);frame.src='app.html';document.body.append(frame);await loaded;
+ const d=frame.contentDocument,$=sel=>d.querySelector(sel);
+ const check=(x,msg)=>{if(!x)throw Error(width+' '+msg)};
+ $('[data-role=employee]').click();
+ async function ask(text,expected){
+  const before=d.querySelectorAll('.ask-answer').length;
+  $('#askInput').value=text;$('#askForm').requestSubmit();
+  for(let i=0;i<220&&d.querySelectorAll('.ask-answer').length===before;i++)await new Promise(resolve=>setTimeout(resolve,50));
+  const replies=d.querySelectorAll('.ask-answer');
+  check(replies.length===before+1&&replies[before].textContent.includes(expected),text);
+ }
+ $('#askOpen').click();check($('#askOpen svg'),'icon');
+ await ask('Hai saya ga ngerti','Tenang, saya bantu');
+ check(d.querySelectorAll('.ask-choices button').length===5,'choices');
+ $('.ask-choices button').click();
+ for(let i=0;i<220&&d.querySelectorAll('.ask-answer').length<2;i++)await new Promise(resolve=>setTimeout(resolve,50));
+ check($('#askFeed').textContent.includes('+ Tambah produk')&&!$('#checkout'),'guide only');
+ $('#askReset').click();
+ await ask('Ini gimana ya buat melakukan penjualan?','+ Tambah produk');
+ await ask('Terus pilih yang mana?','Cash untuk tunai');
+ await ask('Yang transfer gimana?','pilih Transfer');
+ await ask('Kok tombol impor nggak ada?','Hanya Owner');
+ $('#askReset').click();check(!$('.ask-answer'),'reset');
+ await ask('Yang ini gimana?','Mau dibantu');
+ $('#askReset').click();$('#askClose').click();$('[data-nav=sale]').click();
+ $('[data-action=picker]').click();$('[data-pick]').click();
+ const input=$('[name=customer]');input.value='Contoh';
+ const pay=$('#checkout button[type=submit]');pay.scrollIntoView({block:'end'});
+ check(pay.getBoundingClientRect().bottom<=$('#askBar').getBoundingClientRect().top+1,'payment overlap');
+ $('#askOpen').click();const panel=$('#askPanel');check(panel.open&&panel.clientWidth<=width&&panel.scrollWidth<=panel.clientWidth,'panel width');
+ check($('#askContext').textContent==='Penjualan · Pegawai','context');
+ $('#askInput').value='Kenapa tombol Import CSV tidak muncul?';$('#askForm').requestSubmit();
+ for(let i=0;i<100&&!$('.ask-answer');i++)await new Promise(resolve=>setTimeout(resolve,50));
+ check($('.ask-answer')?.textContent.includes('Hanya Owner')&&$('summary')?.textContent.includes('CSV'),'source');
+ $('#askClose').click();check(!panel.open&&input.value==='Contoh'&&$('[data-quantity]').value==='1','form state');
+ $('[data-action=theme]').click();$('#askOpen').click();check(panel.open&&d.body.classList.contains('dark'),'dark');$('#askClose').click();
+ result.textContent+=' PASS '+width;frame.remove();
+ }
+}catch(e){result.textContent+=' FAIL '+e.message}
+</script>
